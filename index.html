@@ -134,10 +134,10 @@
 (function () {
   'use strict';
 
-  var TAU = Math.PI * 2;
-  var BALL_A = Math.PI / 2;                     // 球固定停在轨道的这个角度（世界坐标）
+  const TAU = Math.PI * 2;
+  const BALL_A = Math.PI / 2;                     // 球固定停在轨道的这个角度（世界坐标）
 
-  var CFG = {
+  const CFG = {
     R: 1.0,            // 盘外半径
     INNER: 0.225,       // 盘内孔半径（中心柱）
     GAP: 0.84,         // 层间距
@@ -153,9 +153,9 @@
     GAP_W_MIN: 0.74    // 最窄缺口角宽
   };
   CFG.BOUNCE_V = Math.sqrt(2 * Math.abs(CFG.GRAV) * CFG.BOUNCE_H);
-  var BALL_ANG = Math.asin(CFG.BALL_R / CFG.ORBIT);   // 球占据的角半径
+  const BALL_ANG = Math.asin(CFG.BALL_R / CFG.ORBIT);   // 球占据的角半径
 
-  var view = { W: 0, H: 0, cx: 0, baseY: 0, scale: 1, dpr: 1 };
+  const view = { W: 0, H: 0, cx: 0, baseY: 0, scale: 1, dpr: 1 };
 
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const fixedSeed = Number(new URLSearchParams(location.search).get('seed')) >>> 0;
@@ -166,7 +166,7 @@
   }
   function range(a,b) { return a + (b-a)*randomLevel(); }
 
-  var S = {
+  const S = {
     mode: 'ready',            // ready | play | pause | over
     rot: 0, rotV: 0,
     ballY: 1.9, vy: 0,
@@ -180,28 +180,28 @@
     soundOn: true
   };
 
-  var canvas = document.getElementById('game');
-  var ctx = canvas.getContext('2d');
-  var elScore = document.getElementById('score');
-  var elDepth = document.getElementById('depth');
-  var elBest = document.getElementById('best');
-  var elFloaters = document.getElementById('floaters');
-  var panelStart = document.getElementById('panelStart');
-  var panelPause = document.getElementById('panelPause');
-  var panelOver = document.getElementById('panelOver');
-  var btnSound = document.getElementById('btnSound');
-  var btnPause = document.getElementById('btnPause');
-  var ovScore = document.getElementById('ovScore');
-  var ovDepth = document.getElementById('ovDepth');
-  var ovBest = document.getElementById('ovBest');
-  var elNewBest = document.getElementById('newBest');
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const elScore = document.getElementById('score');
+  const elDepth = document.getElementById('depth');
+  const elBest = document.getElementById('best');
+  const elFloaters = document.getElementById('floaters');
+  const panelStart = document.getElementById('panelStart');
+  const panelPause = document.getElementById('panelPause');
+  const panelOver = document.getElementById('panelOver');
+  const btnSound = document.getElementById('btnSound');
+  const btnPause = document.getElementById('btnPause');
+  const ovScore = document.getElementById('ovScore');
+  const ovDepth = document.getElementById('ovDepth');
+  const ovBest = document.getElementById('ovBest');
+  const elNewBest = document.getElementById('newBest');
 
   function norm(a) {
     a = a % TAU;
     return a < 0 ? a + TAU : a;
   }
   function angDiff(a, b) {
-    var d = (a - b) % TAU;
+    let d = (a - b) % TAU;
     if (d > Math.PI) d -= TAU;
     if (d < -Math.PI) d += TAU;
     return d;
@@ -223,27 +223,27 @@
   // =====================================================================
   //  音效
   // =====================================================================
-  var AC = null;
+  let AC = null;
 
   function audio() {
     if (!S.soundOn) return null;
     if (!AC) {
       try {
-        var Ctor = window.AudioContext || window.webkitAudioContext;
+        const Ctor = window.AudioContext || window.webkitAudioContext;
         if (!Ctor) return null;
         AC = new Ctor();
-      } catch (e) { return null; }
+      } catch { return null; }
     }
-    if (AC.state === 'suspended') { try { AC.resume(); } catch (e) {} }
+    if (AC.state === 'suspended') { try { AC.resume(); } catch {} }
     return AC;
   }
 
   function tone(freq, dur, type, vol, slideTo) {
-    var ac = audio();
+    const ac = audio();
     if (!ac) return;
-    var t0 = ac.currentTime;
-    var o = ac.createOscillator();
-    var g = ac.createGain();
+    const t0 = ac.currentTime;
+    const o = ac.createOscillator();
+    const g = ac.createGain();
     o.type = type || 'sine';
     o.frequency.setValueAtTime(freq, t0);
     if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), t0 + dur);
@@ -257,21 +257,21 @@
   }
 
   function noiseBurst(dur, vol, hp) {
-    var ac = audio();
+    const ac = audio();
     if (!ac) return;
-    var t0 = ac.currentTime;
-    var len = Math.floor(ac.sampleRate * dur);
-    var buf = ac.createBuffer(1, len, ac.sampleRate);
-    var data = buf.getChannelData(0);
-    for (var i = 0; i < len; i++) {
+    const t0 = ac.currentTime;
+    const len = Math.floor(ac.sampleRate * dur);
+    const buf = ac.createBuffer(1, len, ac.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
       data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.2);
     }
-    var src = ac.createBufferSource();
+    const src = ac.createBufferSource();
     src.buffer = buf;
-    var f = ac.createBiquadFilter();
+    const f = ac.createBiquadFilter();
     f.type = 'highpass';
     f.frequency.value = hp || 700;
-    var g = ac.createGain();
+    const g = ac.createGain();
     g.gain.setValueAtTime(vol, t0);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
     src.connect(f); f.connect(g); g.connect(ac.destination);
@@ -279,11 +279,11 @@
   }
 
   function sfxBounce(n) {
-    var f = 300 + (n % 4) * 46;
+    const f = 300 + (n % 4) * 46;
     tone(f, 0.09, 'sine', 0.1, f * 0.55);
   }
   function sfxDrop(combo) {
-    var f = 420 + Math.min(combo, 8) * 55;
+    const f = 420 + Math.min(combo, 8) * 55;
     tone(f, 0.13, 'triangle', 0.12, f * 1.85);
     noiseBurst(0.11, 0.05, 1600);
   }
@@ -304,12 +304,12 @@
   //  塔的生成
   // =====================================================================
   function makeLayer(i, y, prev) {
-    var gap;
+    let gap;
     if (!prev) {
       gap = BALL_A + 1.15;                       // 开局缺口偏开球，先让玩家转一次
     } else {
-      var dir = randomLevel() < 0.5 ? -1 : 1;
-      var step = range(0.2, 1.85);
+      const dir = randomLevel() < 0.5 ? -1 : 1;
+      const step = range(0.2, 1.85);
       gap = prev.gap + dir * step;
       if (Math.abs(angDiff(gap, BALL_A)) > 2.30) gap = prev.gap - dir * step;
       if (Math.abs(angDiff(gap, BALL_A)) > 2.45) gap = BALL_A + range(-2.0, 2.0);
@@ -318,27 +318,27 @@
     if (i < 3) gap = BALL_A + [1.08, 0.32, -0.68][i];
     gap = norm(gap);
 
-    var gapW = Math.max(CFG.GAP_W_MIN, CFG.GAP_W0 - i * 0.0055);
+    const gapW = Math.max(CFG.GAP_W_MIN, CFG.GAP_W0 - i * 0.0055);
 
     // 危险扇区只占盘的一小段，缺口本身永远留空
-    var hz = [];
-    var count = 0;
+    const hz = [];
+    let count = 0;
     if (i >= 3 && randomLevel() < Math.min(0.78, i * 0.062)) count++;
     if (i >= 12 && randomLevel() < Math.min(0.45, (i - 11) * 0.045)) count++;
     if (i >= 30 && randomLevel() < 0.26) count++;
 
     // 缺口两侧各留一段安全缓冲带，落偏了还有得救
-    var freeA = gapW * 0.5 + 0.58;
-    var freeB = TAU - gapW * 0.5 - 0.58;
+    const freeA = gapW * 0.5 + 0.58;
+    const freeB = TAU - gapW * 0.5 - 0.58;
 
-    for (var k = 0; k < count; k++) {
-      var w = range(0.42, 0.86);
+    for (let k = 0; k < count; k++) {
+      const w = range(0.42, 0.86);
       if (freeB - freeA - w < 0.2) break;
-      var placed = null;
-      for (var tr = 0; tr < 12; tr++) {
-        var c = norm(gap + freeA + w * 0.5 + randomLevel() * (freeB - freeA - w));
-        var ok = true;
-        for (var m = 0; m < hz.length; m++) {
+      let placed = null;
+      for (let tr = 0; tr < 12; tr++) {
+        const c = norm(gap + freeA + w * 0.5 + randomLevel() * (freeB - freeA - w));
+        let ok = true;
+        for (let m = 0; m < hz.length; m++) {
           if (Math.abs(angDiff(c, hz[m].c)) < (w + hz[m].w) * 0.5 + 0.30) { ok = false; break; }
         }
         if (ok) { placed = { c: c, w: w }; break; }
@@ -358,9 +358,9 @@
 
   // 球下方最高的两层（standing = 球站在上面那层，second = 它下面一层）
   function layersBelow() {
-    var top = null, second = null;
-    for (var n = 0; n < S.layers.length; n++) {
-      var L = S.layers[n];
+    let top = null, second = null;
+    for (let n = 0; n < S.layers.length; n++) {
+      const L = S.layers[n];
       if (L.broken) continue;
       if (L.y <= S.ballY + 0.002) {
         if (!top || L.y > top.y) { second = top; top = L; }
@@ -378,20 +378,20 @@
   // 预警目标：球接下来真的会落到哪一层
   // 还站在本层上且缺口没对准 → 会落回本层；缺口已对准 → 会掉到下面那层
   function warnTarget() {
-    var b = layersBelow();
+    const b = layersBelow();
     if (!b.top) return null;
-    var standing = (S.ballY - CFG.BALL_R - b.top.y) < 0.012;
+    const standing = (S.ballY - CFG.BALL_R - b.top.y) < 0.012;
     if (standing && canPass(b.top)) return b.second || b.top;
     return b.top;
   }
 
   function ensureLayers() {
-    var last = S.layers.length ? S.layers[S.layers.length - 1] : null;
-    var guard = 0;
+    let last = S.layers.length ? S.layers[S.layers.length - 1] : null;
+    let guard = 0;
     while ((!last || last.y > S.ballY - 8 * CFG.GAP) && guard++ < 40) {
-      var i = S.nextIdx++;
-      var y = -i * CFG.GAP;
-      var L = makeLayer(i, y, last);
+      const i = S.nextIdx++;
+      const y = -i * CFG.GAP;
+      const L = makeLayer(i, y, last);
       S.layers.push(L);
       last = L;
     }
@@ -403,13 +403,13 @@
   // =====================================================================
   function canPass(L) {
     // 球心落在缺口窗口内才算通过；留一点宽容，差半度不至于撞死
-    var win = L.gapW * 0.5 - BALL_ANG * 0.58;
+    const win = L.gapW * 0.5 - BALL_ANG * 0.58;
     return Math.abs(angDiff(BALL_A, L.gap + S.rot)) < win;
   }
 
   function onHazard(L) {
-    for (var n = 0; n < L.hz.length; n++) {
-      var h = L.hz[n];
+    for (let n = 0; n < L.hz.length; n++) {
+      const h = L.hz[n];
       // 球边缘擦到不算，要明显压上去
       if (Math.abs(angDiff(BALL_A, h.c + S.rot)) < h.w * 0.5 - BALL_ANG * 0.45) return true;
     }
@@ -420,8 +420,8 @@
   //  物理
   // =====================================================================
   function collideDown(prevBottom, bottom) {
-    for (var n = 0; n < S.layers.length; n++) {
-      var L = S.layers[n];
+    for (let n = 0; n < S.layers.length; n++) {
+      const L = S.layers[n];
       if (L.broken) continue;
       if (prevBottom > L.y && bottom <= L.y) {
         if (S.fireball) { smashThrough(L); return; }
@@ -490,8 +490,8 @@
     S.fireball = false;
     sfxDie();
 
-    var sx = projX(BALL_A, CFG.ORBIT);
-    var sy = projY(BALL_A, CFG.ORBIT, S.ballY);
+    const sx = projX(BALL_A, CFG.ORBIT);
+    const sy = projY(BALL_A, CFG.ORBIT, S.ballY);
     burst(sx, sy, 26, ['#9fe4ff', '#4bb4e8', '#ffffff'], 5.5, 'dot');
     burst(sx, sy, 10, ['#7fd4ff', '#c8f2ff'], 3.2, 'shard');
 
@@ -503,12 +503,12 @@
   // =====================================================================
   //  粒子
   // =====================================================================
-  var PARTS = [];
+  const PARTS = [];
 
   function burst(x, y, n, colors, speed, kind) {
-    for (var i = 0; i < n; i++) {
-      var a = Math.random() * TAU;
-      var sp = speed * rand(0.4, 1.15) * Math.max(0.55, view.scale / 170);
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * TAU;
+      const sp = speed * rand(0.4, 1.15) * Math.max(0.55, view.scale / 170);
       PARTS.push({
         x: x, y: y,
         vx: Math.cos(a) * sp,
@@ -527,13 +527,13 @@
 
   // 碎裂：整层炸成扇形碎块
   function shatter(L, big) {
-    var cy = layerCY(L.y);
-    var Rs = CFG.R * view.scale;
-    var Ry = CFG.R * CFG.TILT * view.scale;
-    var n = big ? 20 : 14;
+    const cy = layerCY(L.y);
+    const Rs = CFG.R * view.scale;
+    const Ry = CFG.R * CFG.TILT * view.scale;
+    const n = big ? 20 : 14;
 
-    for (var i = 0; i < n; i++) {
-      var a = (i / n) * TAU + Math.random() * 0.2;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU + Math.random() * 0.2;
       PARTS.push({
         x: view.cx + Math.cos(a) * Rs * 0.72,
         y: cy + Math.sin(a) * Ry * 0.72,
@@ -552,8 +552,8 @@
   }
 
   function updateParts(dt) {
-    for (var i = PARTS.length - 1; i >= 0; i--) {
-      var p = PARTS[i];
+    for (let i = PARTS.length - 1; i >= 0; i--) {
+      const p = PARTS[i];
       p.life -= dt;
       if (p.life <= 0) { PARTS.splice(i, 1); continue; }
       p.vy += p.g * dt;
@@ -565,9 +565,9 @@
   }
 
   function drawParts() {
-    for (var i = 0; i < PARTS.length; i++) {
-      var p = PARTS[i];
-      var al = clamp(p.life / 0.45, 0, 1);
+    for (let i = 0; i < PARTS.length; i++) {
+      const p = PARTS[i];
+      const al = clamp(p.life / 0.45, 0, 1);
       ctx.globalAlpha = al;
       ctx.fillStyle = p.color;
       if (p.kind === 'shard') {
@@ -761,8 +761,8 @@
   }
 
   function draw() {
-    var sh = reduceMotion.matches ? 0 : S.shake * .42;
-    var ox = 0, oy = 0;
+    const sh = reduceMotion.matches ? 0 : S.shake * .42;
+    let ox = 0, oy = 0;
     if (sh > 0.2) {
       ox = rand(-sh, sh) * 0.8;
       oy = rand(-sh, sh) * 0.8;
@@ -773,7 +773,7 @@
     ctx.translate(ox, oy);
 
     // 从低到高画：高的后画，近的盖远的
-    for (var n = S.layers.length - 1; n >= 0; n--) {
+    for (let n = S.layers.length - 1; n >= 0; n--) {
       const layer = S.layers[n];
       if(layerCY(layer.y)<-view.scale || layerCY(layer.y)>view.H+view.scale) continue;
       drawLayer(layer);
@@ -796,8 +796,8 @@
 
     // 危险预警：屏幕四边泛红
     if (S.warnPulse > 0.01 && S.mode !== 'over') {
-      var pulse2 = 0.4 + 0.6 * Math.abs(Math.sin(S.t * 7));
-      var rg = ctx.createRadialGradient(view.cx, view.H * 0.45, Math.min(view.W, view.H) * 0.18,
+      const pulse2 = 0.4 + 0.6 * Math.abs(Math.sin(S.t * 7));
+      const rg = ctx.createRadialGradient(view.cx, view.H * 0.45, Math.min(view.W, view.H) * 0.18,
                                         view.cx, view.H * 0.45, Math.max(view.W, view.H) * 0.72);
       rg.addColorStop(0, 'rgba(255,30,70,0)');
       rg.addColorStop(1, 'rgba(255,30,70,' + (S.warnPulse * pulse2 * 0.4) + ')');
@@ -817,14 +817,14 @@
 
     updateParts(dt);
 
-    for (var n = 0; n < S.layers.length; n++) {
-      var L = S.layers[n];
+    for (let n = 0; n < S.layers.length; n++) {
+      const L = S.layers[n];
       if (L.sink > 0.005) L.sink = Math.max(0, L.sink - dt * 5.5);
     }
 
     if (S.mode === 'over') {
       S.deadT += dt;
-      var t2 = S.ballY - 0.05;
+      const t2 = S.ballY - 0.05;
       S.camY += (t2 - S.camY) * Math.min(1, dt * 3);
       if (S.deadT > 0.72) showOver();
       return;
@@ -839,7 +839,7 @@
     }
     ensureLayers();
 
-    var spin = 0;
+    let spin = 0;
     if (keys.left) spin -= 1;
     if (keys.right) spin += 1;
     if (spin !== 0) {
@@ -850,10 +850,10 @@
       S.rotV *= Math.pow(0.0009, dt);
     }
 
-    var prevBottom = S.ballY - CFG.BALL_R;
+    const prevBottom = S.ballY - CFG.BALL_R;
     S.vy = Math.max(CFG.VMAX, S.vy + CFG.GRAV * dt);
     S.ballY += S.vy * dt;
-    var bottom = S.ballY - CFG.BALL_R;
+    const bottom = S.ballY - CFG.BALL_R;
 
     if (S.vy < 0) collideDown(prevBottom, bottom);
 
@@ -862,7 +862,7 @@
     S.warnHot = !!(S.warnLayer && !S.fireball && onHazard(S.warnLayer));
     S.warnPulse = S.warnHot ? Math.min(1, S.warnPulse + dt * 5) : Math.max(0, S.warnPulse - dt * 6);
 
-    var camTarget = -S.depth * CFG.GAP + .17;
+    const camTarget = -S.depth * CFG.GAP + .17;
     S.camY += (camTarget - S.camY) * Math.min(1, dt * 9);
 
     if (S.fireball && Math.random() < 0.55) {
@@ -898,10 +898,23 @@
   // =====================================================================
   //  UI
   // =====================================================================
+  const bestKey = 'helix-drop-best';
+  const soundKey = 'helix-sound';
+
+  function readPreference(key) {
+    try { return localStorage.getItem(key); }
+    catch { return null; }
+  }
+
+  function savePreference(key, value) {
+    try { localStorage.setItem(key, String(value)); }
+    catch { /* 无法写入时继续使用本局状态。 */ }
+  }
+
   function updateHud() {
     if(S.score>S.best){
       S.best=S.score;
-      try { localStorage.setItem('helix-drop-best',String(S.best)); } catch {}
+      savePreference(bestKey, S.best);
     }
     elScore.textContent = S.score;
     elDepth.textContent = S.depth;
@@ -909,7 +922,7 @@
   }
 
   function floater(text, hot) {
-    var d = document.createElement('div');
+    const d = document.createElement('div');
     d.className = 'floater' + (hot ? ' hot' : '');
     d.textContent = text;
     elFloaters.appendChild(d);
@@ -999,8 +1012,8 @@
   // =====================================================================
   //  输入
   // =====================================================================
-  var keys = { left: false, right: false };
-  var drag = { active: false, x: 0, lastT: 0 };
+  const keys = { left: false, right: false };
+  const drag = { active: false, x: 0, lastT: 0 };
 
   canvas.addEventListener('pointerdown', function (e) {
     if (S.mode !== 'play') return;
@@ -1016,13 +1029,13 @@
 
   window.addEventListener('pointermove', function (e) {
     if (!drag.active || e.pointerId!==drag.id || S.mode !== 'play') return;
-    var dx = e.clientX - drag.x;
+    const dx = e.clientX - drag.x;
     drag.x = e.clientX;
     const turn = -dx * clamp(1.65/view.scale, .005, .014);
     S.rot += turn;
 
-    var now = performance.now();
-    var dtm = Math.max(8, now - drag.lastT) / 1000;
+    const now = performance.now();
+    const dtm = Math.max(8, now - drag.lastT) / 1000;
     S.rotV = clamp(turn / dtm, -3, 3)*.38;
     drag.lastT = now;
   }, { passive: true });
@@ -1038,12 +1051,20 @@
   window.addEventListener('pointerup', endDrag);
   window.addEventListener('pointercancel', endDrag);
 
+  function directionForKey(key) {
+    switch (key.toLowerCase()) {
+      case 'arrowleft': case 'a': return 'left';
+      case 'arrowright': case 'd': return 'right';
+      default: return null;
+    }
+  }
+
   document.addEventListener('keydown', function (e) {
     if(e.target.tagName==='BUTTON' && (e.key===' ' || e.key==='Enter')) return;
     if(e.repeat) return;
-    var k = e.key;
-    if (k === 'ArrowLeft' || k === 'a' || k === 'A') { keys.left = true; e.preventDefault(); }
-    else if (k === 'ArrowRight' || k === 'd' || k === 'D') { keys.right = true; e.preventDefault(); }
+    const k = e.key;
+    const direction = directionForKey(k);
+    if (direction) { keys[direction] = true; e.preventDefault(); }
     else if (k === ' ' || k === 'Escape' || k === 'p' || k === 'P') {
       e.preventDefault();
       if (S.mode === 'play' || S.mode === 'pause') togglePause();
@@ -1053,9 +1074,8 @@
   });
 
   document.addEventListener('keyup', function (e) {
-    var k = e.key;
-    if (k === 'ArrowLeft' || k === 'a' || k === 'A') keys.left = false;
-    if (k === 'ArrowRight' || k === 'd' || k === 'D') keys.right = false;
+    const direction = directionForKey(e.key);
+    if (direction) keys[direction] = false;
   });
 
   document.getElementById('btnStart').addEventListener('click', startGame);
@@ -1068,7 +1088,7 @@
 
   btnSound.addEventListener('click', function () {
     S.soundOn = !S.soundOn;
-    try { localStorage.setItem('helix-sound',String(S.soundOn)); } catch {}
+    savePreference(soundKey, S.soundOn);
     reflectSound();
     if (S.soundOn) sfxBounce(0);
   });
@@ -1092,9 +1112,9 @@
   // =====================================================================
   function wide(){ return view.W >= view.H*1.2; }
   function resize() {
-    var dpr = Math.min(2, window.devicePixelRatio || 1);
-    var W = window.innerWidth;
-    var H = window.innerHeight;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const W = window.innerWidth;
+    const H = window.innerHeight;
 
     view.W = W;
     view.H = H;
@@ -1122,12 +1142,9 @@
   // =====================================================================
   //  启动
   // =====================================================================
-  try {
-    var saved = localStorage.getItem('helix-drop-best') || localStorage.getItem('helix-jump-best');
-    if (saved) S.best = parseInt(saved, 10) || 0;
-  } catch (e) {}
-
-  try { S.soundOn = localStorage.getItem('helix-sound')!=='false'; } catch {}
+  const saved = readPreference(bestKey) || readPreference('helix-jump-best');
+  S.best = Number.parseInt(saved, 10) || 0;
+  S.soundOn = readPreference(soundKey) !== 'false';
   reflectSound();
   canvas.tabIndex = -1;
   reset();
