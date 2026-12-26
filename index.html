@@ -6,288 +6,63 @@
 <title>螺旋坠落 · Helix Drop</title>
 <meta name="description" content="转动螺旋塔，让一直弹跳的小球穿过缺口一路坠落。">
 <style>
-  *, *::before, *::after { box-sizing: border-box; }
-
-  :root {
-    --bg: #0a0510;
-    --ink: #fff3f6;
-    --dim: #b9a3ae;
+  *{box-sizing:border-box}
+  body{margin:0;background:#151838;color:#fff9e7;font-family:system-ui,"PingFang SC",sans-serif;overflow:hidden;user-select:none}
+  #stage,canvas,.panel{position:fixed;inset:0}
+  canvas{touch-action:none;cursor:grab}
+  canvas.dragging{cursor:grabbing}
+  button{font:inherit;cursor:pointer;border:none;touch-action:manipulation;color:inherit}
+  button:focus-visible{outline:3px solid white;outline-offset:5px}
+  button:active{transform:translateY(2px)}
+  #hud{position:absolute;inset:20px 5% auto;display:flex;justify-content:space-between;align-items:start;pointer-events:none;z-index:4}
+  .hud-actions{display:flex;gap:10px;pointer-events:auto}
+  .icon-btn{position:relative;width:46px;height:46px;border:1px solid #fffae561;border-radius:50%;background:#17204773}
+  .icon-btn svg{width:26px;fill:currentColor;vertical-align:middle}
+  .off:after{content:"";position:absolute;top:21px;left:10px;width:24px;height:2px;background:currentColor;transform:rotate(-50deg)}
+  #score{font:800 clamp(36px,7vmin,70px)/1 system-ui;font-variant-numeric:tabular-nums}
+  .stat-row{margin-top:8px;font-size:14px;word-spacing:4px}
+  .stat-row b{color:#ffdc91}
+  body:has(#panelStart.show) .stat,body:has(.show.panel) #btnPause{visibility:hidden}
+  .panel{display:none;text-align:center;place-items:center;padding:18px;overflow:auto;background:#0b113798}
+  .panel.show{display:grid}
+  .card{width:min(100%,356px);padding:30px 20px;background:#172349f2;border-radius:28px;border:1px solid #ffe9ba55}
+  #panelStart{background:none;pointer-events:none}
+  #panelStart .card{pointer-events:auto;border:none;padding:0;background:none;position:absolute;top:10%;bottom:6%;display:flex;flex-direction:column;align-items:center;width:96%;justify-content:space-between}
+  .eyebrow{font-weight:650;letter-spacing:.42em;margin:0 0 9px .42em;text-transform:uppercase;color:#ffdf96;font-size:13px}
+  .title{margin:0;font-weight:950;letter-spacing:.08em;padding-left:.08em;font-size:clamp(42px, min(13vw,7.4vh),88px);line-height:1.1;text-shadow:0 4px #774361,0 8px 26px #31205190}
+  .sm{font-size:36px}
+  .subtitle{font-size:15px;line-height:1.7;margin:14px auto 20px}
+  .launch{width:min(310px,90%)}
+  .launch p{font-size:14px;line-height:1.7;margin:0 auto 15px;text-shadow:0 1px 5px #091132}
+  .launch b{color:#ffab95}
+  .btn-main{width:100%;background:linear-gradient(#ffdf8d,#ffaf52);color:#442141;border-radius:40px;min-height:56px;font-weight:800;letter-spacing:.1em;font-size:19px;box-shadow:inset 0 2px #fff3b9,0 5px #c25c43,0 10px 30px #ff8b4938}
+  .btn-main:hover{filter:brightness(1.09)}
+  .sign{position:absolute;bottom:1.3%;margin:0;text-align:center;width:100%;opacity:.68;font-size:11px;pointer-events:none}
+  .result-grid{display:grid;grid-template-columns:repeat(3,1fr);margin:20px auto}
+  .result-grid b{display:block;color:#ffda87;font-size:24px}
+  .result-grid span,#comboResult{font-size:14px}
+  .new-best{display:none;color:#ffd389}
+  .new-best.show{display:block}
+  #floaters{position:absolute;top:22%;width:100%;pointer-events:none;text-align:center;font-size:22px;font-weight:bold;text-shadow:0 2px 7px #251334}
+  .floater{animation:rise 1s ease-out forwards}
+  .hot{color:#ffdb77}
+  @keyframes rise{to{transform:translateY(-45px);opacity:0}}
+  @media(min-aspect-ratio:6/5){
+    #panelStart .card{width:46%;left:3%;top:0;bottom:0;justify-content:center;gap:clamp(24px,11vh,105px)}
+    #panelStart{background:linear-gradient(90deg,#101638a1,transparent 59%)}
+    .title{font-size:min(7.9vw,11vh)}
+    .launch p{font-size:16px}
   }
-
-  html, body {
-    margin: 0;
-    padding: 0;
-    height: 100%;
-    overflow: hidden;
-    background: var(--bg);
-    color: var(--ink);
-    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
-                 "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
-    -webkit-font-smoothing: antialiased;
-    -webkit-tap-highlight-color: transparent;
+  @media(max-height:620px){
+    #hud{top:8px}
+    .sign{display:none}
+    #panelStart .card{gap:14px}
+    .eyebrow,.launch p{font-size:12px;margin-bottom:6px}
+    .btn-main{min-height:44px;font-size:16px}
+    .card{padding:13px}
+    .result-grid{margin:10px auto}
   }
-
-  #stage { position: fixed; inset: 0; overflow: hidden; }
-
-  canvas#game {
-    display: block;
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    touch-action: none;
-    cursor: grab;
-  }
-  canvas#game.dragging { cursor: grabbing; }
-
-  /* ---------------- HUD ---------------- */
-  #hud {
-    position: absolute;
-    top: 0; left: 0; right: 0;
-    padding: max(14px, env(safe-area-inset-top)) clamp(14px, 4vw, 24px) 0;
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px;
-    pointer-events: none;
-    user-select: none;
-  }
-
-  #score {
-    font-size: clamp(30px, 9vw, 46px);
-    font-weight: 800;
-    line-height: 1;
-    letter-spacing: -0.02em;
-    text-shadow: 0 2px 18px rgba(255,63,99,0.35);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .stat-row {
-    display: flex;
-    gap: 10px;
-    margin-top: 6px;
-    font-size: clamp(11px, 3.1vw, 13px);
-    color: var(--dim);
-    letter-spacing: 0.04em;
-    font-variant-numeric: tabular-nums;
-  }
-  .stat-row b { color: var(--ink); font-weight: 600; }
-
-  .hud-actions { display: flex; gap: 10px; pointer-events: auto; }
-
-  .icon-btn {
-    width: 44px; height: 44px; min-width: 44px;
-    border: 1px solid rgba(255,255,255,0.16);
-    background: rgba(24,10,18,0.55);
-    -webkit-backdrop-filter: blur(10px);
-    backdrop-filter: blur(10px);
-    border-radius: 14px;
-    color: var(--ink);
-    display: grid;
-    place-items: center;
-    padding: 0;
-    cursor: pointer;
-    transition: background .18s ease, border-color .18s ease, transform .12s ease;
-  }
-  .icon-btn:hover { background: rgba(40,16,28,0.72); border-color: rgba(255,255,255,0.28); }
-  .icon-btn:active { transform: scale(0.94); }
-  .icon-btn svg { width: 20px; height: 20px; display: block; fill: currentColor; }
-  .icon-btn.off { color: #7d6b74; }
-
-  /* ---------------- 状态浮标 ---------------- */
-  #floaters {
-    position: absolute;
-    left: 0; right: 0; top: 22%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 6px;
-    pointer-events: none;
-  }
-
-  .floater {
-    font-size: clamp(15px, 4.4vw, 20px);
-    font-weight: 800;
-    letter-spacing: 0.06em;
-    padding: 5px 16px;
-    border-radius: 999px;
-    background: rgba(12,4,10,0.66);
-    border: 1px solid rgba(255,255,255,0.14);
-    -webkit-backdrop-filter: blur(8px);
-    backdrop-filter: blur(8px);
-    animation: floatUp 1s cubic-bezier(.2,.8,.3,1) forwards;
-    white-space: nowrap;
-  }
-  .floater.hot {
-    color: #ffd166;
-    border-color: rgba(255,209,102,0.45);
-    box-shadow: 0 0 24px rgba(255,140,60,0.3);
-  }
-
-  @keyframes floatUp {
-    0%   { opacity: 0; transform: translateY(14px) scale(0.9); }
-    22%  { opacity: 1; transform: translateY(0) scale(1); }
-    70%  { opacity: 1; }
-    100% { opacity: 0; transform: translateY(-26px) scale(1); }
-  }
-
-  /* ---------------- 面板 ---------------- */
-  .panel {
-    position: absolute;
-    inset: 0;
-    display: none;
-    place-items: center;
-    padding: clamp(18px, 5vw, 32px);
-    background: radial-gradient(120% 80% at 50% 40%, rgba(20,7,16,0.62), rgba(5,2,6,0.94));
-    -webkit-backdrop-filter: blur(4px);
-    backdrop-filter: blur(4px);
-    z-index: 5;
-  }
-  .panel.show { display: grid; }
-
-  .card { width: 100%; max-width: 380px; text-align: center; }
-
-  .eyebrow {
-    font-size: clamp(10px, 2.9vw, 12px);
-    letter-spacing: 0.32em;
-    text-transform: uppercase;
-    color: #8d7480;
-    margin: 0 0 10px;
-  }
-
-  .title {
-    margin: 0 0 6px;
-    font-size: clamp(30px, 9.6vw, 42px);
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    line-height: 1.08;
-    background: linear-gradient(150deg, #fff 10%, #ff8fa1 55%, #ff3f63 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-  }
-  .title.sm { font-size: clamp(26px, 8vw, 36px); }
-
-  .subtitle {
-    margin: 0 0 22px;
-    font-size: clamp(13px, 3.7vw, 15px);
-    line-height: 1.7;
-    color: #c6b0ba;
-  }
-
-  .rules {
-    margin: 0 0 24px;
-    padding: 0;
-    list-style: none;
-    text-align: left;
-    display: grid;
-    gap: 11px;
-  }
-  .rules li {
-    display: grid;
-    grid-template-columns: 26px 1fr;
-    gap: 10px;
-    align-items: start;
-    font-size: clamp(12.5px, 3.5vw, 14px);
-    line-height: 1.6;
-    color: #cdb8c2;
-  }
-  .rules b { color: #fff; font-weight: 700; }
-  .k {
-    width: 26px; height: 26px;
-    display: grid;
-    place-items: center;
-  }
-  .k svg { width: 22px; height: 22px; display: block; }
-
-  .btn-main {
-    width: 100%;
-    min-height: 52px;
-    border: none;
-    border-radius: 16px;
-    background: linear-gradient(135deg, #ff5c78, #e01e46);
-    color: #fff;
-    font-size: clamp(15px, 4.2vw, 17px);
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    cursor: pointer;
-    box-shadow: 0 10px 30px rgba(224,30,70,0.35);
-    transition: transform .12s ease, box-shadow .18s ease;
-    font-family: inherit;
-  }
-  .btn-main:hover { box-shadow: 0 12px 36px rgba(224,30,70,0.48); }
-  .btn-main:active { transform: translateY(1px) scale(0.99); }
-
-  .result-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 10px;
-    margin: 0 0 24px;
-  }
-  .result-grid div {
-    background: rgba(255,255,255,0.05);
-    border: 1px solid rgba(255,255,255,0.09);
-    border-radius: 14px;
-    padding: 14px 8px;
-  }
-  .result-grid b {
-    display: block;
-    font-size: clamp(20px, 6vw, 26px);
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-    line-height: 1.1;
-  }
-  .result-grid span {
-    display: block;
-    margin-top: 4px;
-    font-size: clamp(10px, 2.9vw, 11.5px);
-    color: #9a828d;
-    letter-spacing: 0.08em;
-  }
-  .result-grid .hi b { color: #ffd166; }
-
-  .new-best {
-    display: none;
-    margin: 0 0 16px;
-    font-size: clamp(12px, 3.4vw, 14px);
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    color: #ffd166;
-  }
-  .new-best.show { display: block; }
-
-  .sign {
-    position: absolute;
-    left: 50%;
-    bottom: max(8px, env(safe-area-inset-bottom));
-    transform: translateX(-50%);
-    margin: 0;
-    font-size: 11px;
-    letter-spacing: 0.03em;
-    color: #8a7580;
-    z-index: 6;
-    pointer-events: none;
-    white-space: nowrap;
-  }
-
-  @media (max-width: 360px) {
-    .result-grid { gap: 8px; }
-    .result-grid div { padding: 12px 4px; }
-  }
-
-  @media (min-width: 768px) {
-    #score { font-size: clamp(38px, 4.4vw, 52px); }
-    .card { max-width: 420px; }
-  }
-
-  @media (min-width: 1024px) {
-    #hud { padding: max(22px, env(safe-area-inset-top)) clamp(24px, 3vw, 40px) 0; }
-    .card { max-width: 440px; }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
-  }
+  @media(prefers-reduced-motion:reduce){.floater{animation:none}}
 </style>
 </head>
 <body>
@@ -319,28 +94,14 @@
 
   <div class="panel show" id="panelStart">
     <div class="card">
-      <p class="eyebrow">Helix Drop</p>
-      <h1 class="title">螺旋坠落</h1>
-      <p class="subtitle">小球自己在弹。你能做的只有转塔。</p>
-      <ul class="rules">
-        <li>
-          <span class="k"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M3 12l4-4M3 12l4 4M21 12l-4-4M21 12l-4 4" fill="none" stroke="#ffb3bf" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-          <span>左右拖动，或按 <b>←</b> <b>→</b> 转动塔身</span>
-        </li>
-        <li>
-          <span class="k"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="#e8364f" stroke-width="6" stroke-dasharray="36 14" transform="rotate(-52 12 12)"/></svg></span>
-          <span>缺口转到球下，球就掉下一层，那一层随之碎裂</span>
-        </li>
-        <li>
-          <span class="k"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="#0b0004" stroke="#ff2d55" stroke-width="2.6" stroke-dasharray="3 2.2"/></svg></span>
-          <span>黑色带锯齿的扇区，球落上去就碎</span>
-        </li>
-        <li>
-          <span class="k"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="#ff8b1f"/><circle cx="12" cy="12" r="3.4" fill="#fff3c4"/></svg></span>
-          <span>连续穿透三层，球会燃起来，下一层直接砸穿</span>
-        </li>
-      </ul>
-      <button class="btn-main" id="btnStart" type="button">开始坠落</button>
+      <header>
+        <p class="eyebrow">Helix Drop</p>
+        <h1 class="title">螺旋坠落</h1>
+      </header>
+      <div class="launch">
+        <p>左右拖动或按 ← →，把缺口转到球下<br>避开<b>红色尖刺</b> · 连穿三层可击碎下一层</p>
+        <button class="btn-main" id="btnStart" type="button">开始坠落</button>
+      </div>
     </div>
   </div>
 
@@ -348,7 +109,7 @@
     <div class="card">
       <p class="eyebrow">Paused</p>
       <h1 class="title sm">暂停</h1>
-      <p class="subtitle">球停在半空，节奏也停了。</p>
+      <p class="subtitle">左右转塔，避开红色尖刺。</p>
       <button class="btn-main" id="btnResume" type="button">继续</button>
     </div>
   </div>
@@ -363,6 +124,7 @@
         <div><b id="ovDepth">0</b><span>深度</span></div>
         <div class="hi"><b id="ovBest">0</b><span>最高</span></div>
       </div>
+      <p id="comboResult"></p>
       <button class="btn-main" id="btnAgain" type="button">再来一次</button>
     </div>
   </div>
@@ -373,21 +135,20 @@
   'use strict';
 
   var TAU = Math.PI * 2;
-  var BALL_A = 0;                     // 球固定停在轨道的这个角度（世界坐标）
+  var BALL_A = Math.PI / 2;                     // 球固定停在轨道的这个角度（世界坐标）
 
   var CFG = {
     R: 1.0,            // 盘外半径
-    INNER: 0.17,       // 盘内孔半径（中心柱）
+    INNER: 0.225,       // 盘内孔半径（中心柱）
     GAP: 0.84,         // 层间距
-    THICK: 0.062,      // 盘厚
-    BALL_R: 0.13,      // 球半径
+    THICK: 0.13,      // 盘厚
+    BALL_R: 0.107,     // 球半径
     ORBIT: 0.76,       // 球所在轨道半径
-    TILT: 0.26,        // 俯视压扁系数
+    TILT: 0.32,        // 俯视压扁系数
     GRAV: -15.0,       // 重力
     VMAX: -8.5,        // 终端速度
-    BOUNCE_H: 0.32,    // 每次弹起的高度（球自己一直弹）
-    SPIN: 2.5,         // 键盘转速 rad/s
-    DRAG: 0.0058,      // 拖动灵敏度 rad/px
+    BOUNCE_H: 0.435,   // 每次弹起的高度（球自己一直弹）
+    SPIN: 3.3,         // 键盘转速 rad/s
     GAP_W0: 1.34,      // 起始缺口角宽
     GAP_W_MIN: 0.74    // 最窄缺口角宽
   };
@@ -395,6 +156,15 @@
   var BALL_ANG = Math.asin(CFG.BALL_R / CFG.ORBIT);   // 球占据的角半径
 
   var view = { W: 0, H: 0, cx: 0, baseY: 0, scale: 1, dpr: 1 };
+
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const fixedSeed = Number(new URLSearchParams(location.search).get('seed')) >>> 0;
+  let seed;
+  function randomLevel() {
+    seed = (Math.imul(seed,1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  }
+  function range(a,b) { return a + (b-a)*randomLevel(); }
 
   var S = {
     mode: 'ready',            // ready | play | pause | over
@@ -538,12 +308,14 @@
     if (!prev) {
       gap = BALL_A + 1.15;                       // 开局缺口偏开球，先让玩家转一次
     } else {
-      var dir = Math.random() < 0.5 ? -1 : 1;
-      var step = rand(0.55, 2.35);
+      var dir = randomLevel() < 0.5 ? -1 : 1;
+      var step = range(0.2, 1.85);
       gap = prev.gap + dir * step;
       if (Math.abs(angDiff(gap, BALL_A)) > 2.30) gap = prev.gap - dir * step;
-      if (Math.abs(angDiff(gap, BALL_A)) > 2.45) gap = BALL_A + rand(-2.0, 2.0);
+      if (Math.abs(angDiff(gap, BALL_A)) > 2.45) gap = BALL_A + range(-2.0, 2.0);
     }
+    // 开场三层固定，先让玩家体验对准缺口，再引入尖刺。
+    if (i < 3) gap = BALL_A + [1.08, 0.32, -0.68][i];
     gap = norm(gap);
 
     var gapW = Math.max(CFG.GAP_W_MIN, CFG.GAP_W0 - i * 0.0055);
@@ -551,20 +323,20 @@
     // 危险扇区只占盘的一小段，缺口本身永远留空
     var hz = [];
     var count = 0;
-    if (i >= 1 && Math.random() < Math.min(0.78, i * 0.062)) count++;
-    if (i >= 12 && Math.random() < Math.min(0.45, (i - 11) * 0.045)) count++;
-    if (i >= 30 && Math.random() < 0.26) count++;
+    if (i >= 3 && randomLevel() < Math.min(0.78, i * 0.062)) count++;
+    if (i >= 12 && randomLevel() < Math.min(0.45, (i - 11) * 0.045)) count++;
+    if (i >= 30 && randomLevel() < 0.26) count++;
 
-    // 缺口两侧各留一段纯红缓冲带，落偏了还有得救
+    // 缺口两侧各留一段安全缓冲带，落偏了还有得救
     var freeA = gapW * 0.5 + 0.58;
     var freeB = TAU - gapW * 0.5 - 0.58;
 
     for (var k = 0; k < count; k++) {
-      var w = rand(0.42, 0.86);
+      var w = range(0.42, 0.86);
       if (freeB - freeA - w < 0.2) break;
       var placed = null;
       for (var tr = 0; tr < 12; tr++) {
-        var c = norm(gap + freeA + w * 0.5 + Math.random() * (freeB - freeA - w));
+        var c = norm(gap + freeA + w * 0.5 + randomLevel() * (freeB - freeA - w));
         var ok = true;
         for (var m = 0; m < hz.length; m++) {
           if (Math.abs(angDiff(c, hz[m].c)) < (w + hz[m].w) * 0.5 + 0.30) { ok = false; break; }
@@ -574,6 +346,7 @@
       if (placed) hz.push(placed);
     }
 
+    if (i === 2) hz.push({c: BALL_A + 0.94, w: 0.67});
     return {
       i: i, y: y,
       gap: gap, gapW: gapW,
@@ -676,6 +449,7 @@
   function dropThrough(L) {
     L.broken = true;
     S.combo++;
+    S.longest = Math.max(S.longest, S.combo);
     S.score += 10 + (S.combo - 1) * 6;
     if (L.i + 1 > S.depth) S.depth = L.i + 1;
 
@@ -710,6 +484,7 @@
   function die() {
     if (S.mode !== 'play') return;
     S.mode = 'over';
+    btnPause.disabled = true;
     S.deadT = 0;
     S.shake = 14;
     S.fireball = false;
@@ -720,13 +495,8 @@
     burst(sx, sy, 26, ['#9fe4ff', '#4bb4e8', '#ffffff'], 5.5, 'dot');
     burst(sx, sy, 10, ['#7fd4ff', '#c8f2ff'], 3.2, 'shard');
 
-    if (S.score > S.best) {
-      S.best = S.score;
-      try { localStorage.setItem('helix-drop-best', String(S.best)); } catch (e) {}
-      elNewBest.classList.add('show');
-    } else {
-      elNewBest.classList.remove('show');
-    }
+    clearInput();
+    elNewBest.classList.toggle('show', S.score > S.previousBest);
     elBest.textContent = S.best;
   }
 
@@ -767,18 +537,18 @@
       PARTS.push({
         x: view.cx + Math.cos(a) * Rs * 0.72,
         y: cy + Math.sin(a) * Ry * 0.72,
-        vx: Math.cos(a) * rand(0.9, 2.1) * (view.scale * 0.09) + rand(-1, 1),
-        vy: Math.sin(a) * rand(0.5, 1.2) * (view.scale * 0.045) - rand(0.3, 1.4),
+        vx: Math.cos(a) * rand(1.2, 2.4) * view.scale + rand(-1, 1),
+        vy: (Math.sin(a) - 0.65) * view.scale - rand(0.3, 1.4),
         g: 620,
         life: rand(0.55, 0.95),
         size: rand(4, 9) * Math.max(0.7, view.scale / 190),
         rot: a,
         vrot: rand(-7, 7),
         kind: 'shard',
-        color: i % 3 === 0 ? '#ff8fa1' : '#c92b45'
+        color: i % 3 === 0 ? '#ffe1a6' : '#96e1ef'
       });
     }
-    burst(view.cx, cy, 8, ['#ffd0d8', '#ff6b7d'], 2.0, 'dot');
+    burst(view.cx, cy, 8, ['#fffaf5', '#ffbd70'], 2.0, 'dot');
   }
 
   function updateParts(dt) {
@@ -823,279 +593,175 @@
   // =====================================================================
   //  背景
   // =====================================================================
-  var DUST = [];
-
-  function buildDust() {
-    DUST.length = 0;
-    var n = clamp(Math.round((view.W * view.H) / 26000), 20, 70);
-    for (var i = 0; i < n; i++) {
-      DUST.push({
-        x: Math.random() * view.W,
-        y: Math.random() * view.H,
-        r: rand(0.5, 1.7),
-        sp: rand(6, 24),
-        ph: Math.random() * TAU,
-        a: rand(0.05, 0.2)
-      });
+  // 远景只在改变窗口大小时生成。近景按世界坐标投影，不参与碰撞。
+  const sky = document.createElement('canvas');
+  function gradient(g, colors) {
+    colors.forEach((color,i)=>g.addColorStop(i/(colors.length-1),color));
+    return g;
+  }
+  function buildSky() {
+    const {W:w,H:h,dpr} = view;
+    sky.width = canvas.width;
+    sky.height = canvas.height;
+    const c = sky.getContext('2d');
+    c.scale(dpr,dpr);
+    c.fillStyle = gradient(c.createLinearGradient(0,0,0,h),
+      ['#171b49','#484d98','#d78a9f','#ffc279','#815383','#292450','#111735']);
+    c.fillRect(0,0,w,h);
+    const sx = w*.82, sy = h*.42, radius = Math.min(w,h)*.093;
+    c.fillStyle = gradient(c.createRadialGradient(sx,sy,0,sx,sy,radius*3),
+      ['#fff5aa','#ffb6766d','#ff946400']);
+    c.fillRect(0,0,w,h);
+    c.fillStyle = '#ffebb5';
+    c.beginPath(); c.arc(sx,sy,radius,0,TAU); c.fill();
+    const noise = i => Math.sin(i*78.233+1.6)*.5+.5;
+    for(let i=0;i<110;i++){
+      c.fillStyle = i%4 ? '#ffffff61':'#fff9ca';
+      const x = noise(i*4)*w, y = noise(2*i+6)*h*.39;
+      c.fillRect(x,y,1+i%2,1+i%2);
+      if(i%13===0){ c.fillRect(x-2,y,6,1); c.fillRect(x,y-3,1,7); }
     }
-  }
-
-  function drawBackground() {
-    var g = ctx.createRadialGradient(view.cx, view.H * 0.34, 0,
-                                     view.cx, view.H * 0.34, Math.max(view.W, view.H) * 0.85);
-    g.addColorStop(0, '#1d0a16');
-    g.addColorStop(0.45, '#120610');
-    g.addColorStop(1, '#07030a');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, view.W, view.H);
-
-    ctx.fillStyle = '#ff9db0';
-    for (var i = 0; i < DUST.length; i++) {
-      var d = DUST[i];
-      var y = (d.y - S.t * d.sp) % (view.H + 40);
-      if (y < 0) y += view.H + 40;
-      ctx.globalAlpha = d.a * (0.55 + 0.45 * Math.sin(S.t * 1.2 + d.ph));
-      ctx.beginPath();
-      ctx.arc(d.x, y, d.r, 0, TAU);
-      ctx.fill();
+    for(let i=0;i<22;i++){
+      c.fillStyle = '#ffe4c036';
+      c.beginPath();
+      c.ellipse(noise(i+4)*w,(.28+.25*noise(i*3))*h,w*(.02+.1*noise(i*13)),h*.0035,0,0,TAU); c.fill();
     }
-    ctx.globalAlpha = 1;
-
-    // 中心柱：深色实体，盘就穿在它上面
-    var cw = Math.max(3, CFG.INNER * view.scale * 1.05);
-    var pg = ctx.createLinearGradient(view.cx - cw, 0, view.cx + cw, 0);
-    pg.addColorStop(0, 'rgba(9,3,8,0)');
-    pg.addColorStop(0.26, 'rgba(9,3,8,0.62)');
-    pg.addColorStop(0.5, 'rgba(26,9,18,0.94)');
-    pg.addColorStop(0.74, 'rgba(9,3,8,0.62)');
-    pg.addColorStop(1, 'rgba(9,3,8,0)');
-    ctx.fillStyle = pg;
-    ctx.fillRect(view.cx - cw, 0, cw * 2, view.H);
-
-    // 柱子上的一道细高光，免得整根柱子糊成黑条
-    var hl = ctx.createLinearGradient(view.cx - cw * 0.5, 0, view.cx + cw * 0.1, 0);
-    hl.addColorStop(0, 'rgba(255,160,190,0)');
-    hl.addColorStop(0.7, 'rgba(255,160,190,0.16)');
-    hl.addColorStop(1, 'rgba(255,160,190,0)');
-    ctx.fillStyle = hl;
-    ctx.fillRect(view.cx - cw * 0.5, 0, cw * 0.6, view.H);
-  }
-
-  // =====================================================================
-  //  画盘
-  // =====================================================================
-  function ringPath(cy, rx, ry, ix, iy, a0, sweep) {
-    ctx.beginPath();
-    ctx.ellipse(view.cx, cy, rx, ry, 0, a0, a0 + sweep);
-    ctx.ellipse(view.cx, cy, ix, iy, 0, a0 + sweep, a0, true);
-    ctx.closePath();
-  }
-
-  function drawLayer(L) {
-    if (L.broken) return;
-
-    var cy = layerCY(L.y) + L.sink * 2.5;
-    var Rs = CFG.R * view.scale;
-    var Ry = CFG.R * CFG.TILT * view.scale;
-    var iR = CFG.INNER * view.scale;
-    var iY = CFG.INNER * CFG.TILT * view.scale;
-    var thick = CFG.THICK * view.scale;
-
-    if (cy - Ry > view.H + 60 || cy + Ry + thick < -60) return;
-
-    var a0 = L.gap + S.rot + L.gapW * 0.5;
-    var sweep = TAU - L.gapW;
-
-    // 侧面
-    ringPath(cy + thick, Rs, Ry, iR, iY, a0, sweep);
-    ctx.fillStyle = '#5c0c1c';
-    ctx.fill();
-
-    // 顶面
-    ringPath(cy, Rs, Ry, iR, iY, a0, sweep);
-    var tg = ctx.createRadialGradient(view.cx, cy - Ry * 0.25, iR,
-                                      view.cx, cy, Rs * 1.02);
-    tg.addColorStop(0, '#ff8fa0');
-    tg.addColorStop(0.42, '#ef4f66');
-    tg.addColorStop(0.78, '#c92b45');
-    tg.addColorStop(1, '#9d1b31');
-    ctx.fillStyle = tg;
-    ctx.fill();
-
-    // 危险扇区
-    if (L.hz.length) {
-      ctx.save();
-      ringPath(cy, Rs, Ry, iR, iY, a0, sweep);
-      ctx.clip();
-
-      for (var n = 0; n < L.hz.length; n++) {
-        var h = L.hz[n];
-        var hc = h.c + S.rot;
-        var h0 = hc - h.w * 0.5;
-        var h1 = hc + h.w * 0.5;
-
-        ctx.beginPath();
-        ctx.moveTo(view.cx, cy);
-        ctx.ellipse(view.cx, cy, Rs, Ry, 0, h0, h1);
-        ctx.closePath();
-        var hg = ctx.createRadialGradient(view.cx, cy, iR, view.cx, cy, Rs);
-        hg.addColorStop(0, '#050001');
-        hg.addColorStop(0.62, '#150006');
-        hg.addColorStop(1, '#33010c');
-        ctx.fillStyle = hg;
-        ctx.fill();
-
-        // 外缘锯齿
-        ctx.beginPath();
-        var steps = Math.max(5, Math.round((h1 - h0) / 0.1) * 2 - 1);
-        for (var s = 0; s <= steps; s++) {
-          var aa = h0 + (h1 - h0) * (s / steps);
-          var rr = (s % 2 === 0) ? 1.0 : 0.82;
-          var xx = view.cx + Math.cos(aa) * Rs * rr;
-          var yy = cy + Math.sin(aa) * Ry * rr;
-          if (s === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
-        }
-        ctx.strokeStyle = 'rgba(255,58,96,0.95)';
-        ctx.lineWidth = Math.max(1.6, view.scale * 0.013);
-        ctx.stroke();
-
-        // 两侧边缘亮线
-        for (var e2 = 0; e2 < 2; e2++) {
-          var ea2 = e2 === 0 ? h0 : h1;
-          ctx.beginPath();
-          ctx.moveTo(view.cx + Math.cos(ea2) * iR, cy + Math.sin(ea2) * iY);
-          ctx.lineTo(view.cx + Math.cos(ea2) * Rs, cy + Math.sin(ea2) * Ry);
-          ctx.strokeStyle = 'rgba(255,72,110,0.9)';
-          ctx.lineWidth = Math.max(1.6, view.scale * 0.011);
-          ctx.stroke();
-        }
+    ['#b46984','#87527d','#594476','#323566','#192047'].forEach((color,j)=>{
+      c.fillStyle = color;
+      c.beginPath(); c.moveTo(0,h);
+      for(let i=0;i<=120;i++){
+        const u = i/120;
+        const ridge = .525 + j*.068 + .074*Math.sin(u*8+j) + .041*Math.sin(26*u+j*3) + .018*noise(i+j) - .115*Math.abs(u-.5);
+        c.lineTo(u*w,h*ridge);
       }
-      ctx.restore();
-    }
+      c.lineTo(w,h); c.fill();
+    });
+    c.fillStyle = gradient(c.createLinearGradient(0,h*.71,0,h),['#11153600','#111536']);
+    c.fillRect(0,h*.71,w,h*.29);
+  }
 
-    // 缺口两侧的切口，让通道一眼看得出
-    var edges = [a0, a0 + sweep];
-    for (var e = 0; e < 2; e++) {
-      var ea = edges[e];
-      var cx1 = Math.cos(ea), sy1 = Math.sin(ea);
-      ctx.beginPath();
-      ctx.moveTo(view.cx + cx1 * iR, cy + sy1 * iY);
-      ctx.lineTo(view.cx + cx1 * Rs, cy + sy1 * Ry);
-      ctx.lineTo(view.cx + cx1 * Rs, cy + thick + sy1 * Ry);
-      ctx.lineTo(view.cx + cx1 * iR, cy + thick + sy1 * iY);
-      ctx.closePath();
-      ctx.fillStyle = e === 0 ? '#7d1226' : '#5e0d1c';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255,248,250,0.85)';
-      ctx.lineWidth = Math.max(1.1, view.scale * 0.008);
-      ctx.stroke();
-    }
-
-    // 外缘高光
+  function disc(x,y,rx,ry,fill) {
     ctx.beginPath();
-    ctx.ellipse(view.cx, cy, Rs, Ry, 0, a0, a0 + sweep);
-    ctx.strokeStyle = 'rgba(255,190,202,0.34)';
-    ctx.lineWidth = Math.max(1, view.scale * 0.008);
-    ctx.stroke();
+    ctx.ellipse(x,y,rx,ry,0,0,TAU);
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+  function drawBackground() {
+    ctx.drawImage(sky,0,0,view.W,view.H);
+  }
 
-    // 被球压到的瞬时白晕
-    if (L.sink > 0.01) {
-      ringPath(cy, Rs, Ry, iR, iY, a0, sweep);
-      ctx.fillStyle = 'rgba(255,255,255,' + (L.sink * 0.12) + ')';
-      ctx.fill();
+  // 每一层只绘制其上方的一段塔柱，远侧的切口由塔柱遮挡。
+  function drawColumn(L) {
+    const r = view.scale, x = view.cx, w = r*CFG.INNER;
+    const top = layerCY(0) - r*.34;
+    const y = Math.max(top, layerCY(L.y+CFG.GAP)-r*.1);
+    const end = layerCY(L.y)+r*L.sink*.018;
+    const column = gradient(ctx.createLinearGradient(x-w,0,x+w,0),
+      ['#805b82','#484777','#252a5b','#101839','#5b4067','#e99f76']);
+    ctx.fillStyle=column;
+    ctx.fillRect(x-w,y,2*w,end-y);
+    disc(x,end,w,w*CFG.TILT,column);
+    for(let i=0;i<16;i++){
+      const a = i*TAU/16+S.rot;
+      if(Math.sin(a)<0) continue;
+      ctx.fillStyle = '#ffc79647';
+      ctx.fillRect(x+w*Math.cos(a),y,r*.007,end-y);
     }
-
-    // 预警：这一层会要命，整层脉冲红光
-    if (L === S.warnLayer && S.warnPulse > 0.01) {
-      var pulse = 0.5 + 0.5 * Math.abs(Math.sin(S.t * 7));
-      var wa = S.warnPulse * pulse;
-      ctx.save();
-      ctx.shadowColor = 'rgba(255,32,72,' + wa + ')';
-      ctx.shadowBlur = Math.max(12, view.scale * 0.12);
-      ringPath(cy, Rs * 1.015, Ry * 1.015, iR, iY, a0, sweep);
-      ctx.strokeStyle = 'rgba(255,70,105,' + wa + ')';
-      ctx.lineWidth = Math.max(3, view.scale * 0.026);
-      ctx.stroke();
-      ctx.restore();
+    if(y===top){
+      disc(x,y,w,w*CFG.TILT,'#ffe0a4');
+      disc(x,y,w*.93,w*CFG.TILT*.93,'#524574');
+      disc(x,y,w*.68,w*CFG.TILT*.68,'#312855');
     }
   }
 
-  // =====================================================================
-  //  画球
-  // =====================================================================
+  // 盘面、切口侧壁和外沿采用同一组极角，前半圈的外沿遮住后半圈。
+  function drawLayer(L) {
+    const r = view.scale, cy = layerCY(L.y) + r*L.sink*.018;
+    if(L.broken || cy>view.H+r*.35 || cy< -r*.6) return;
+    const tilt = CFG.TILT, inner = CFG.INNER, t = CFG.THICK;
+    const start = L.gap+S.rot+L.gapW/2, end = start+TAU-L.gapW;
+    ctx.save();
+    ctx.translate(view.cx,cy);
+    ctx.scale(r,r);
+    function surface(a,b,ri,ro,fill) {
+      ctx.beginPath();
+      ctx.ellipse(0,0,ro,ro*tilt,0,a,b);
+      ctx.ellipse(0,0,ri,ri*tilt,0,b,a,true);
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+    const wall = gradient(ctx.createLinearGradient(-1,0,1,0),
+      ['#91cdda','#5088a7','#23678c','#1b4772','#40638c','#fea575']);
+    for(const a of [start,end]){
+      const x = Math.cos(a), y = Math.sin(a)*tilt;
+      ctx.beginPath();
+      ctx.moveTo(x,y); ctx.lineTo(x,y+t);
+      ctx.lineTo(x*inner,y*inner+t); ctx.lineTo(x*inner,y*inner);
+      ctx.fillStyle = '#47688c'; ctx.fill();
+    }
+    for(let k=Math.floor(start/TAU); k<=Math.floor(end/TAU);k++){
+      const a=Math.max(start,k*TAU), b=Math.min(end,k*TAU+Math.PI);
+      if(a>=b) continue;
+      ctx.beginPath();
+      ctx.ellipse(0,0,1,tilt,0,a,b);
+      ctx.ellipse(0,t,1,tilt,0,b,a,true);
+      ctx.closePath(); ctx.fillStyle=wall; ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0,t*.74,1,tilt,0,a,b);
+      ctx.lineWidth=.009; ctx.strokeStyle='#ffda99'; ctx.stroke();
+    }
+    const top = gradient(ctx.createLinearGradient(-.35,-tilt,.22,tilt),
+      ['#90bce0','#c6e4ed','#fff3d4','#fffbe8']);
+    surface(start,end,inner,1,top);
+    surface(start,end,.97,1,'#fff9df');
+    surface(start,end,.89,.9,'#7299aa');
+    surface(start,end,inner,.49,gradient(ctx.createRadialGradient(0,0,0,0,0,.48),['#172653af','#52709700']));
+    const w = inner;
+    for(const a of [start+.035,end-.035]) surface(a-.032,a+.032,w,1,'#ffb953');
+    for(const hazard of L.hz){
+      const a=hazard.c+S.rot-hazard.w/2, b=a+hazard.w;
+      surface(a,b,w,1,'#ef3756');
+      surface(a,b,.91,1,'#971e48');
+      for(let i=0;i<5;i++){
+        const angle=a+(i+.5)*hazard.w/5;
+        const x=.75*Math.cos(angle), y=.75*tilt*Math.sin(angle);
+        ctx.beginPath(); ctx.moveTo(x-.049,y); ctx.lineTo(x,y-.107); ctx.lineTo(x+.049,y);
+        ctx.fillStyle='#761941'; ctx.fill();
+        ctx.beginPath(); ctx.moveTo(x-.049,y); ctx.lineTo(x,y-.107); ctx.lineTo(x+.01,y);
+        ctx.fillStyle='#ff8172'; ctx.fill();
+      }
+    }
+    if(L===layerUnderBall() && !canPass(L)){
+      const d = S.ballY-L.y;
+      disc(0,CFG.ORBIT*tilt,.125,.034,'rgba(56,24,69,'+clamp(.48-d*.52,.04,.42)+')');
+    }
+    ctx.restore();
+  }
+
   function drawBall() {
-    var sx = projX(BALL_A, CFG.ORBIT);
-    var sy = projY(BALL_A, CFG.ORBIT, S.ballY);
-    var r = CFG.BALL_R * view.scale;
-
-    var sq = S.squash;
-    var st = clamp(Math.abs(S.vy) * 0.018, 0, 0.15);
-    var rx = r * (1 + sq * 0.26 - st * 0.4);
-    var ry = r * (1 - sq * 0.26 + st);
-    var hot = S.fireball;
-
-    var glowR = r * (hot ? 3.2 : 2.3);
-    var glow = ctx.createRadialGradient(sx, sy, r * 0.6, sx, sy, glowR);
-    if (hot) {
-      glow.addColorStop(0, 'rgba(255,150,60,0.55)');
-      glow.addColorStop(1, 'rgba(255,80,20,0)');
-    } else {
-      glow.addColorStop(0, 'rgba(110,215,255,0.26)');
-      glow.addColorStop(1, 'rgba(110,215,255,0)');
+    const y = projY(BALL_A,CFG.ORBIT,S.ballY);
+    const r = view.scale*CFG.BALL_R;
+    ctx.save();
+    ctx.translate(view.cx,y);
+    const stretch = S.squash*.23 - Math.min(.23,Math.abs(S.vy)*.026);
+    ctx.scale(1+stretch,1-stretch);
+    if(S.vy< -2 || S.fireball){
+      ctx.fillStyle=gradient(ctx.createLinearGradient(0,-4*r,0,0),['#ffdb7500','#ff884675','#fff7ae']);
+      ctx.beginPath(); ctx.moveTo(-r*.89,0); ctx.lineTo(0,-4*r); ctx.lineTo(r*.89,0); ctx.fill();
     }
-    ctx.beginPath();
-    ctx.arc(sx, sy, glowR, 0, TAU);
-    ctx.fillStyle = glow;
-    ctx.fill();
-
-    var g = ctx.createRadialGradient(sx - rx * 0.34, sy - ry * 0.4, r * 0.06, sx, sy, r * 1.05);
-    if (hot) {
-      g.addColorStop(0, '#fffdf0');
-      g.addColorStop(0.28, '#ffd76a');
-      g.addColorStop(0.66, '#ff8b1f');
-      g.addColorStop(1, '#c42d00');
-    } else {
-      g.addColorStop(0, '#ffffff');
-      g.addColorStop(0.3, '#bdefff');
-      g.addColorStop(0.72, '#4bb4e8');
-      g.addColorStop(1, '#14608f');
-    }
-    ctx.beginPath();
-    ctx.ellipse(sx, sy, rx, ry, 0, 0, TAU);
-    ctx.fillStyle = g;
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.ellipse(sx - rx * 0.3, sy - ry * 0.36, rx * 0.26, ry * 0.26, 0, 0, TAU);
-    ctx.fillStyle = 'rgba(255,255,255,0.92)';
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.ellipse(sx, sy, rx, ry, 0, 0, TAU);
-    ctx.lineWidth = Math.max(1, r * 0.09);
-    ctx.strokeStyle = hot ? 'rgba(255,240,200,0.75)' : 'rgba(255,255,255,0.4)';
-    ctx.stroke();
-
-    if (hot) {
-      ctx.globalAlpha = 0.45;
-      var fg = ctx.createLinearGradient(sx, sy - ry, sx, sy - ry * 3.4);
-      fg.addColorStop(0, 'rgba(255,190,80,0.85)');
-      fg.addColorStop(1, 'rgba(255,90,20,0)');
-      ctx.beginPath();
-      ctx.moveTo(sx - rx * 0.75, sy - ry * 0.6);
-      ctx.quadraticCurveTo(sx, sy - ry * 4, sx + rx * 0.75, sy - ry * 0.6);
-      ctx.closePath();
-      ctx.fillStyle = fg;
-      ctx.fill();
-      ctx.globalAlpha = 1;
-    }
+    const glow=gradient(ctx.createRadialGradient(0,0,0,0,0,r*2),
+      [S.fireball?'#ffed48':'#ffa554','#ff943000']);
+    disc(0,0,r*2,r*2,glow);
+    const body=gradient(ctx.createRadialGradient(-r*.33,-r*.4,r*.03,0,0,r),
+      S.fireball?['white','#fffde3','#ffeb65','#ff8328']:['#fff7ca','#ffcd53','#ff782e','#eb432e','#ad2143']);
+    disc(0,0,r,r,body);
+    ctx.lineWidth=r*.056; ctx.strokeStyle='#ffcd77'; ctx.stroke();
+    disc(-r*.32,-r*.44,.23*r,.14*r,'#fffce6');
+    ctx.restore();
   }
 
-  // =====================================================================
-  //  渲染
-  // =====================================================================
   function draw() {
-    var sh = S.shake;
+    var sh = reduceMotion.matches ? 0 : S.shake * .42;
     var ox = 0, oy = 0;
     if (sh > 0.2) {
       ox = rand(-sh, sh) * 0.8;
@@ -1103,32 +769,30 @@
     }
 
     ctx.save();
-    ctx.translate(ox, oy);
-
     drawBackground();
+    ctx.translate(ox, oy);
 
     // 从低到高画：高的后画，近的盖远的
     for (var n = S.layers.length - 1; n >= 0; n--) {
-      drawLayer(S.layers[n]);
+      const layer = S.layers[n];
+      if(layerCY(layer.y)<-view.scale || layerCY(layer.y)>view.H+view.scale) continue;
+      drawLayer(layer);
+      drawColumn(layer);
     }
 
     drawParts();
+    if(S.mode!=='ready'){
+      ctx.fillStyle=gradient(ctx.createLinearGradient(0,view.H*.87,0,view.H),['#11153600','#111536de']);
+      ctx.fillRect(0,view.H*.87,view.W,view.H*.13);
+    }
+    if(S.mode==='ready' && !wide()){
+      const fade=gradient(ctx.createLinearGradient(0,view.H*.57,0,view.H*.84),['#11153600','#111536']);
+      ctx.fillStyle=fade; ctx.fillRect(0,view.H*.57,view.W,view.H*.43);
+    }
 
     if (S.mode !== 'over') drawBall();
 
     ctx.restore();
-
-    var tg = ctx.createLinearGradient(0, 0, 0, view.H * 0.2);
-    tg.addColorStop(0, 'rgba(7,3,10,0.82)');
-    tg.addColorStop(1, 'rgba(7,3,10,0)');
-    ctx.fillStyle = tg;
-    ctx.fillRect(0, 0, view.W, view.H * 0.2);
-
-    var bg = ctx.createLinearGradient(0, view.H, 0, view.H * 0.9);
-    bg.addColorStop(0, 'rgba(7,3,10,0.7)');
-    bg.addColorStop(1, 'rgba(7,3,10,0)');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, view.H * 0.9, view.W, view.H * 0.1);
 
     // 危险预警：屏幕四边泛红
     if (S.warnPulse > 0.01 && S.mode !== 'over') {
@@ -1166,17 +830,22 @@
       return;
     }
 
-    if (S.mode !== 'play') return;
-
+    if (S.mode === 'ready') {
+      if(!reduceMotion.matches){
+        S.ballY = CFG.BALL_R + .42*Math.abs(Math.sin(S.t*3.2));
+        S.rot = 0;
+      }
+      return;
+    }
     ensureLayers();
 
     var spin = 0;
     if (keys.left) spin -= 1;
     if (keys.right) spin += 1;
     if (spin !== 0) {
-      S.rot += spin * CFG.SPIN * dt;
+      S.rot -= spin * CFG.SPIN * dt;
       S.rotV = 0;
-    } else if (Math.abs(S.rotV) > 0.0008) {
+    } else if (!drag.active && Math.abs(S.rotV) > 0.0008) {
       S.rot += S.rotV * dt;
       S.rotV *= Math.pow(0.0009, dt);
     }
@@ -1193,8 +862,8 @@
     S.warnHot = !!(S.warnLayer && !S.fireball && onHazard(S.warnLayer));
     S.warnPulse = S.warnHot ? Math.min(1, S.warnPulse + dt * 5) : Math.max(0, S.warnPulse - dt * 6);
 
-    var camTarget = S.ballY - 0.05;
-    S.camY += (camTarget - S.camY) * Math.min(1, dt * 10);
+    var camTarget = -S.depth * CFG.GAP + .17;
+    S.camY += (camTarget - S.camY) * Math.min(1, dt * 9);
 
     if (S.fireball && Math.random() < 0.55) {
       burst(projX(BALL_A, CFG.ORBIT) + rand(-5, 5),
@@ -1206,24 +875,34 @@
   // =====================================================================
   //  主循环
   // =====================================================================
-  var lastT = 0;
-
+  let lastT = 0, remainder = 0, frameId = 0;
+  const step = 1/120;
+  function wake(){
+    lastT = 0;
+    if(!frameId) frameId = requestAnimationFrame(loop);
+  }
   function loop(now) {
-    if (!lastT) lastT = now;
-    var dt = (now - lastT) / 1000;
+    frameId = 0;
+    if(document.hidden || S.mode==='pause') return;
+    if(lastT) remainder += Math.min(.06,(now-lastT)/1000);
     lastT = now;
-    dt = Math.min(dt, 0.05);
-
-    update(dt);
+    while(remainder>=step){
+      update(step);
+      remainder -= step;
+    }
     draw();
-
-    requestAnimationFrame(loop);
+    if((S.mode==='over' && S.deadT>.72) || (S.mode==='ready' && reduceMotion.matches)) return;
+    frameId = requestAnimationFrame(loop);
   }
 
   // =====================================================================
   //  UI
   // =====================================================================
   function updateHud() {
+    if(S.score>S.best){
+      S.best=S.score;
+      try { localStorage.setItem('helix-drop-best',String(S.best)); } catch {}
+    }
     elScore.textContent = S.score;
     elDepth.textContent = S.depth;
     elBest.textContent = S.best;
@@ -1250,15 +929,21 @@
     ovScore.textContent = S.score;
     ovDepth.textContent = S.depth;
     ovBest.textContent = S.best;
+    document.getElementById('comboResult').textContent = '最长连穿 ' + S.longest + ' 层';
     panelOver.classList.add('show');
+    document.getElementById('btnAgain').focus({preventScroll:true});
   }
 
   function reset() {
     S.rot = 0;
     S.rotV = 0;
-    S.ballY = 1.9;
+    seed = fixedSeed || Math.floor(Math.random()*4294967296);
+    clearInput();
+    S.previousBest = S.best;
+    S.longest = 0;
+    S.ballY = .54;
     S.vy = 0;
-    S.camY = S.ballY - 0.05;
+    S.camY = .17;
     S.layers.length = 0;
     S.nextIdx = 0;
     S.score = 0;
@@ -1282,18 +967,32 @@
 
   function startGame() {
     reset();
+    btnPause.disabled = false;
     hidePanels();
     S.mode = 'play';
+    S.rot = 0;
+    resize();
+    canvas.focus({preventScroll:true});
+    wake();
     sfxBounce(0);
   }
 
+  function clearInput(){
+    endDrag();
+    keys.left = keys.right = false;
+    S.rotV = 0;
+  }
   function togglePause() {
+    clearInput();
     if (S.mode === 'play') {
       S.mode = 'pause';
       panelPause.classList.add('show');
+      document.getElementById('btnResume').focus({preventScroll:true});
     } else if (S.mode === 'pause') {
       S.mode = 'play';
       panelPause.classList.remove('show');
+      canvas.focus({preventScroll:true});
+      wake();
     }
   }
 
@@ -1305,6 +1004,10 @@
 
   canvas.addEventListener('pointerdown', function (e) {
     if (S.mode !== 'play') return;
+    if(!e.isPrimary || e.button!==0) return;
+    drag.id = e.pointerId;
+    canvas.setPointerCapture(e.pointerId);
+    S.rotV = 0;
     drag.active = true;
     drag.x = e.clientX;
     drag.lastT = performance.now();
@@ -1312,18 +1015,21 @@
   });
 
   window.addEventListener('pointermove', function (e) {
-    if (!drag.active || S.mode !== 'play') return;
+    if (!drag.active || e.pointerId!==drag.id || S.mode !== 'play') return;
     var dx = e.clientX - drag.x;
     drag.x = e.clientX;
-    S.rot += dx * CFG.DRAG;
+    const turn = -dx * clamp(1.65/view.scale, .005, .014);
+    S.rot += turn;
 
     var now = performance.now();
     var dtm = Math.max(8, now - drag.lastT) / 1000;
-    S.rotV = clamp((dx * CFG.DRAG) / dtm, -7, 7);
+    S.rotV = clamp(turn / dtm, -3, 3)*.38;
     drag.lastT = now;
   }, { passive: true });
 
-  function endDrag() {
+  function endDrag(e) {
+    if(e && drag.id!==e.pointerId) return;
+    if(e?.type==="pointercancel") S.rotV=0;
     if (!drag.active) return;
     drag.active = false;
     canvas.classList.remove('dragging');
@@ -1333,6 +1039,8 @@
   window.addEventListener('pointercancel', endDrag);
 
   document.addEventListener('keydown', function (e) {
+    if(e.target.tagName==='BUTTON' && (e.key===' ' || e.key==='Enter')) return;
+    if(e.repeat) return;
     var k = e.key;
     if (k === 'ArrowLeft' || k === 'a' || k === 'A') { keys.left = true; e.preventDefault(); }
     else if (k === 'ArrowRight' || k === 'd' || k === 'D') { keys.right = true; e.preventDefault(); }
@@ -1340,7 +1048,7 @@
       e.preventDefault();
       if (S.mode === 'play' || S.mode === 'pause') togglePause();
     } else if (k === 'Enter') {
-      if (S.mode === 'ready' || S.mode === 'over') startGame();
+      if (S.mode === 'ready' || panelOver.classList.contains('show')) startGame();
     }
   });
 
@@ -1360,19 +1068,29 @@
 
   btnSound.addEventListener('click', function () {
     S.soundOn = !S.soundOn;
+    try { localStorage.setItem('helix-sound',String(S.soundOn)); } catch {}
+    reflectSound();
+    if (S.soundOn) sfxBounce(0);
+  });
+  function reflectSound(){
     btnSound.classList.toggle('off', !S.soundOn);
     btnSound.setAttribute('aria-pressed', String(S.soundOn));
     btnSound.setAttribute('aria-label', S.soundOn ? '关闭音效' : '开启音效');
-    if (S.soundOn) sfxBounce(0);
-  });
-
+  }
+  function suspend(){
+    clearInput();
+    if (S.mode==='play') togglePause();
+  }
+  window.addEventListener('blur',suspend);
+  window.addEventListener('pagehide',suspend);
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden && S.mode === 'play') togglePause();
+    if(document.hidden) suspend(); else wake();
   });
 
   // =====================================================================
   //  尺寸
   // =====================================================================
+  function wide(){ return view.W >= view.H*1.2; }
   function resize() {
     var dpr = Math.min(2, window.devicePixelRatio || 1);
     var W = window.innerWidth;
@@ -1381,11 +1099,10 @@
     view.W = W;
     view.H = H;
     view.dpr = dpr;
-    view.cx = W / 2;
-    view.baseY = H * 0.40;
-
-    var hLimit = (W > H * 1.15) ? H * 0.30 : H * 0.25;
-    view.scale = Math.min(W * 0.38, hLimit);
+    const intro = S.mode==='ready';
+    view.cx = W*(intro && wide() ? .72 : .5);
+    view.baseY = H*(intro ? (wide() ? .32 : .365) : .285);
+    view.scale = Math.min(W*.416,H*(intro ? (wide() ? .296 : .205) : .262));
 
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
@@ -1393,7 +1110,8 @@
     canvas.style.height = H + 'px';
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    buildDust();
+    buildSky();
+    draw();
   }
 
   window.addEventListener('resize', resize);
@@ -1409,12 +1127,13 @@
     if (saved) S.best = parseInt(saved, 10) || 0;
   } catch (e) {}
 
+  try { S.soundOn = localStorage.getItem('helix-sound')!=='false'; } catch {}
+  reflectSound();
+  canvas.tabIndex = -1;
+  reset();
   resize();
-  S.camY = S.ballY - 0.05;
-  ensureLayers();
-  updateHud();
-
-  requestAnimationFrame(loop);
+  document.getElementById('btnStart').focus({preventScroll:true});
+  wake();
 })();
 </script>
 </body>
